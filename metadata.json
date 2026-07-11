@@ -1,0 +1,6 @@
+{
+  "name": "CrimeLens London",
+  "description": "A public crime mapping website to explore crime statistics in London using official UK public crime data.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

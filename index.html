@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>My Google AI Studio App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="error-log" style="color: red; position: fixed; top: 0; left: 0; z-index: 9999; background: black; padding: 10px; display: none;"></div>
+    <script>
+      function isBenignError(msg) {
+        if (!msg) return false;
+        var s = String(msg);
+        return s.indexOf('WebSocket') !== -1 ||
+               s.toLowerCase().indexOf('vite') !== -1 ||
+               s.toLowerCase().indexOf('hmr') !== -1 ||
+               s.indexOf('Outdated Optimize Dep') !== -1 ||
+               s.indexOf('the server responded with a status of 504') !== -1;
+      }
+
+      const originalConsoleError = console.error;
+      console.error = function(...args) {
+        originalConsoleError.apply(console, args);
+        try {
+          var joinedMsg = args.join(' ');
+          if (isBenignError(joinedMsg)) return;
+
+          var log = document.getElementById('error-log');
+          log.style.display = 'block';
+          log.innerHTML += '<p>CONSOLE ERROR: ' + args.map(a => (typeof a === 'object' && a !== null ? (a.stack || a.message || JSON.stringify(a)) : String(a))).join(' ') + '</p>';
+          fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'CONSOLE ERROR: ' + joinedMsg }) });
+        } catch (e) {}
+      };
+      window.onerror = function(message, source, lineno, colno, error) {
+        if (isBenignError(message) || isBenignError(source)) return;
+        var log = document.getElementById('error-log');
+        log.style.display = 'block';
+        log.innerHTML += '<p>' + message + ' at ' + source + ':' + lineno + ':' + colno + '</p>';
+        originalConsoleError('GLOBAL ERROR:', message, source, lineno, colno, error);
+        fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: message.toString(), source, lineno, colno, stack: error?.stack }) });
+      };
+      window.addEventListener('unhandledrejection', function(event) {
+        var reasonStr = event.reason?.message || event.reason?.toString() || '';
+        if (isBenignError(reasonStr)) return;
+        var log = document.getElementById('error-log');
+        log.style.display = 'block';
+        log.innerHTML += '<p>Unhandled Promise Rejection: ' + event.reason + '</p>';
+        fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Unhandled Rejection: ' + (event.reason?.toString() || ''), stack: event.reason?.stack }) });
+      });
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
